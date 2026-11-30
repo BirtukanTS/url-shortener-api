@@ -17,6 +17,12 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
+/** Express types a URL parameter as string | string[], so read it safely as a plain string. */
+function codeFrom(params: Record<string, string | string[] | undefined>): string {
+  const value = params.code;
+  return (Array.isArray(value) ? value[0] : value) ?? '';
+}
+
 const createLinkSchema = z.object({
   url: z
     .string({ required_error: 'url is required' })
@@ -85,7 +91,7 @@ export function linksRouter(service: LinkService): Router {
 
   // Public link details
   router.get('/:code', async (req, res) => {
-    const link = await service.getByCode(req.params.code);
+    const link = await service.getByCode(codeFrom(req.params));
     if (!link) throw new AppError(404, 'NOT_FOUND', 'Short link not found');
     res.json(present(link));
   });
@@ -93,7 +99,7 @@ export function linksRouter(service: LinkService): Router {
   // Click analytics (owner or admin only)
   router.get('/:code/stats', requireAuth, async (req, res) => {
     const auth = getAuth(req);
-    const link = await service.getByCode(req.params.code);
+    const link = await service.getByCode(codeFrom(req.params));
     if (!link) throw new AppError(404, 'NOT_FOUND', 'Short link not found');
     assertCanManage(link, auth);
 
@@ -105,7 +111,7 @@ export function linksRouter(service: LinkService): Router {
   // Delete a link and its click history (owner or admin only)
   router.delete('/:code', requireAuth, async (req, res) => {
     const auth = getAuth(req);
-    const link = await service.getByCode(req.params.code);
+    const link = await service.getByCode(codeFrom(req.params));
     if (!link) throw new AppError(404, 'NOT_FOUND', 'Short link not found');
     assertCanManage(link, auth);
 
