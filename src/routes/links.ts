@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { config } from '../config';
 import { CUSTOM_CODE_REGEX, isReservedCode } from '../lib/code';
 import { AppError } from '../lib/errors';
+import { getAuth, requireAuth } from '../middleware/auth';
+import type { AuthContext } from '../middleware/auth';
 import { createLinkLimiter } from '../middleware/rateLimit';
 import type { Link, LinkService } from '../services/linkService';
 
@@ -13,6 +15,12 @@ function isHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Express types a URL parameter as string | string[], so read it safely as a plain string. */
+function codeFrom(params: Record<string, string | string[] | undefined>): string {
+  const value = params.code;
+  return (Array.isArray(value) ? value[0] : value) ?? '';
 }
 
 const createLinkSchema = z.object({
@@ -31,6 +39,11 @@ const createLinkSchema = z.object({
     .optional(),
 });
 
+const listQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().regex(/^\d+$/, 'cursor must be a number').optional(),
+});
+
 function present(link: Link) {
   return {
     code: link.code,
@@ -42,38 +55,67 @@ function present(link: Link) {
   };
 }
 
+/**
+ * Authorization: being logged in (authentication) is not enough.
+ * You may manage a link only if you own it, or you are an admin.
+ * 403 = "I know who you are, but you are not allowed".
+ */
+function assertCanManage(link: Link, auth: AuthContext): void {
+  if (auth.role === 'admin' || link.userId === auth.userId) return;
+  throw new AppError(403, 'FORBIDDEN', 'You do not have permission to manage this link');
+}
+
 export function linksRouter(service: LinkService): Router {
   const router = Router();
 
-  // Create a short link
-  router.post('/', createLinkLimiter, async (req, res) => {
+  // Create a short link (must be logged in; the link belongs to you)
+  router.post('/', requireAuth, createLinkLimiter, async (req, res) => {
+    const auth = getAuth(req);
     const body = createLinkSchema.parse(req.body);
     const link = await service.create({
       url: body.url,
+      userId: auth.userId,
       customCode: body.customCode,
       expiresAt: body.expiresAt,
     });
     res.status(201).location(`/api/links/${link.code}`).json(present(link));
   });
 
-  // Link details
+  // List MY links, newest first, with cursor pagination
+  router.get('/', requireAuth, async (req, res) => {
+    const auth = getAuth(req);
+    const { limit, cursor } = listQuerySchema.parse(req.query);
+    const page = await service.listByUser(auth.userId, { limit, cursor });
+    res.json({ items: page.items.map(present), nextCursor: page.nextCursor });
+  });
+
+  // Public link details
   router.get('/:code', async (req, res) => {
-    const link = await service.getByCode(req.params.code);
+    const link = await service.getByCode(codeFrom(req.params));
     if (!link) throw new AppError(404, 'NOT_FOUND', 'Short link not found');
     res.json(present(link));
   });
 
-  // Click analytics
-  router.get('/:code/stats', async (req, res) => {
-    const stats = await service.getStats(req.params.code);
+  // Click analytics (owner or admin only)
+  router.get('/:code/stats', requireAuth, async (req, res) => {
+    const auth = getAuth(req);
+    const link = await service.getByCode(codeFrom(req.params));
+    if (!link) throw new AppError(404, 'NOT_FOUND', 'Short link not found');
+    assertCanManage(link, auth);
+
+    const stats = await service.getStats(link.code);
     if (!stats) throw new AppError(404, 'NOT_FOUND', 'Short link not found');
     res.json(stats);
   });
 
-  // Delete a link (its click history is removed too)
-  router.delete('/:code', async (req, res) => {
-    const deleted = await service.delete(req.params.code);
-    if (!deleted) throw new AppError(404, 'NOT_FOUND', 'Short link not found');
+  // Delete a link and its click history (owner or admin only)
+  router.delete('/:code', requireAuth, async (req, res) => {
+    const auth = getAuth(req);
+    const link = await service.getByCode(codeFrom(req.params));
+    if (!link) throw new AppError(404, 'NOT_FOUND', 'Short link not found');
+    assertCanManage(link, auth);
+
+    await service.delete(link.code);
     res.status(204).send();
   });
 

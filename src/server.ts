@@ -10,7 +10,12 @@ async function main() {
   if (applied.length) logger.info({ applied }, 'migrations applied');
 
   const app = createApp(pool);
-  const server = app.listen(config.PORT, () => {
+  // Express 5 passes startup errors (for example "port already in use") to this callback.
+  const server = app.listen(config.PORT, (err?: Error) => {
+    if (err) {
+      logger.error({ err }, `Could not listen on port ${config.PORT}`);
+      process.exit(1);
+    }
     logger.info(`Server listening on port ${config.PORT}`);
   });
 

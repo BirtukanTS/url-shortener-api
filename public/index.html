@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>URL Shortener</title>
+  <link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span aria-hidden="true">🔗</span> URL Shortener</div>
+    <nav class="topnav">
+      <a href="/docs" target="_blank" rel="noopener">API docs</a>
+      <div id="user-box" class="user-box" hidden>
+        <span id="user-email"></span>
+        <span id="user-role" class="badge"></span>
+        <button id="logout-btn" class="btn btn-ghost" type="button">Log out</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="card intro">
+      <h1>Make long links short</h1>
+      <p>This page talks to the API you built. Follow the three steps:</p>
+      <ol class="steps" id="steps">
+        <li data-step="1"><strong>Create an account</strong><span>Register with an email and a password.</span></li>
+        <li data-step="2"><strong>Log in</strong><span>The API gives you a token that proves who you are.</span></li>
+        <li data-step="3"><strong>Create links</strong><span>Paste a long URL and get a short one.</span></li>
+      </ol>
+      <p class="note">
+        🌍 <strong>Anyone</strong> can open a short link.
+        🔒 Only <strong>logged-in users</strong> can create and manage links, and only their own.
+      </p>
+    </section>
+
+    <!-- Shown when logged out -->
+    <section id="auth-view" class="card">
+      <div class="tabs" role="tablist" aria-label="Account">
+        <button id="tab-login" class="tab" role="tab" aria-selected="true" type="button">Log in</button>
+        <button id="tab-register" class="tab" role="tab" aria-selected="false" type="button">Create account</button>
+      </div>
+      <form id="auth-form" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p id="password-hint" class="hint" hidden>At least 8 characters.</p>
+
+        <p id="auth-error" class="error" role="alert" hidden></p>
+        <button id="auth-submit" class="btn btn-primary" type="submit">Log in</button>
+      </form>
+    </section>
+
+    <!-- Shown when logged in -->
+    <div id="app-view" hidden>
+      <section class="card">
+        <h2>Create a short link</h2>
+        <form id="link-form" novalidate>
+          <label for="url">Long URL</label>
+          <input id="url" name="url" type="url" placeholder="https://example.com/some/very/long/address" required>
+
+          <div class="grid2">
+            <div>
+              <label for="custom-code">Custom name <span class="optional">(optional)</span></label>
+              <input id="custom-code" name="customCode" type="text" placeholder="my-link" maxlength="32" autocomplete="off">
+              <p class="hint">3 to 32 letters, numbers, - or _</p>
+            </div>
+            <div>
+              <label for="expires">Expires <span class="optional">(optional)</span></label>
+              <input id="expires" name="expiresAt" type="datetime-local">
+              <p class="hint">Leave empty for a link that never expires</p>
+            </div>
+          </div>
+
+          <p id="link-error" class="error" role="alert" hidden></p>
+          <button id="link-submit" class="btn btn-primary" type="submit">Shorten</button>
+        </form>
+
+        <div id="result" class="result" hidden>
+          <p>Your short link is ready:</p>
+          <div class="result-row">
+            <a id="result-link" href="#" target="_blank" rel="noopener"></a>
+            <button id="result-copy" class="btn" type="button">Copy</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>My links</h2>
+          <button id="refresh-list" class="btn btn-ghost" type="button">Refresh</button>
+        </div>
+        <p id="links-empty" class="muted" hidden>No links yet. Create your first one above.</p>
+        <ul id="links-list" class="links"></ul>
+        <button id="load-more" class="btn" type="button" hidden>Load more</button>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="stats-dialog" aria-labelledby="stats-title">
+    <div class="dialog-head">
+      <h2 id="stats-title">Stats</h2>
+      <button id="stats-close" class="btn btn-ghost" type="button" aria-label="Close">✕</button>
+    </div>
+    <div id="stats-body"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/ui/app.js" defer></script>
+</body>
+</html>

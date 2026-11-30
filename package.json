@@ -1,9 +1,11 @@
 {
   "name": "url-shortener-api",
   "version": "1.0.0",
-  "description": "URL shortener REST API with click analytics (Node.js, TypeScript, Express, PostgreSQL)",
+  "description": "URL shortener REST API with user accounts, JWT auth and click analytics (Node.js, TypeScript, Express, PostgreSQL)",
   "main": "dist/server.js",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.build.json",
@@ -12,7 +14,8 @@
     "migrate:prod": "node dist/migrate.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "make-admin": "tsx src/scripts/makeAdmin.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -20,6 +23,7 @@
     "express": "^5.1.0",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.0",
     "pino": "^9.5.0",
     "swagger-ui-express": "^5.0.1",
@@ -28,6 +32,7 @@
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^22.9.0",
     "@types/pg": "^8.11.10",
     "@types/supertest": "^6.0.2",

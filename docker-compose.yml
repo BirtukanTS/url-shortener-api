@@ -23,6 +23,8 @@ services:
       DATABASE_URL: postgres://postgres:postgres@db:5432/urlshortener
       APP_BASE_URL: http://localhost:3000
       IP_HASH_SALT: change-me-to-a-long-random-string
+      # Change this! Generate a real one with: openssl rand -hex 32
+      JWT_SECRET: change-me-use-openssl-rand-hex-32-at-least-32-chars
     ports:
       - "3000:3000"
     depends_on:
