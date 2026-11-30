@@ -3,11 +3,13 @@ import { generateCode } from '../lib/code';
 import { AppError } from '../lib/errors';
 
 export interface Link {
+  id: string;
   code: string;
   originalUrl: string;
   createdAt: string;
   expiresAt: string | null;
   clickCount: number;
+  userId: string | null; // owner; null for links created before accounts existed
 }
 
 export interface LinkStats {
@@ -32,22 +34,26 @@ export interface ClickInfo {
 }
 
 interface LinkRow {
+  id: string; // BIGINT comes back from pg as a string
   code: string;
   original_url: string;
   created_at: Date;
   expires_at: Date | null;
-  click_count: string; // BIGINT comes back from pg as a string
+  click_count: string;
+  user_id: string | null;
 }
 
-const LINK_COLUMNS = 'code, original_url, created_at, expires_at, click_count';
+const LINK_COLUMNS = 'id, code, original_url, created_at, expires_at, click_count, user_id';
 
 function toLink(row: LinkRow): Link {
   return {
+    id: row.id,
     code: row.code,
     originalUrl: row.original_url,
     createdAt: row.created_at.toISOString(),
     expiresAt: row.expires_at ? row.expires_at.toISOString() : null,
     clickCount: Number(row.click_count),
+    userId: row.user_id,
   };
 }
 
@@ -61,17 +67,17 @@ export class LinkService {
     this.db = db;
   }
 
-  async create(input: { url: string; customCode?: string; expiresAt?: Date }): Promise<Link> {
+  async create(input: { url: string; userId: string; customCode?: string; expiresAt?: Date }): Promise<Link> {
     const attempts = input.customCode ? 1 : MAX_CODE_ATTEMPTS;
 
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       const code = input.customCode ?? generateCode();
       try {
         const { rows } = await this.db.query<LinkRow>(
-          `INSERT INTO links (code, original_url, expires_at)
-           VALUES ($1, $2, $3)
+          `INSERT INTO links (code, original_url, expires_at, user_id)
+           VALUES ($1, $2, $3, $4)
            RETURNING ${LINK_COLUMNS}`,
-          [code, input.url, input.expiresAt ?? null],
+          [code, input.url, input.expiresAt ?? null, input.userId],
         );
         return toLink(rows[0]);
       } catch (err) {
@@ -89,11 +95,35 @@ export class LinkService {
   }
 
   async getByCode(code: string): Promise<Link | null> {
-    const { rows } = await this.db.query<LinkRow>(
-      `SELECT ${LINK_COLUMNS} FROM links WHERE code = $1`,
-      [code],
-    );
+    const { rows } = await this.db.query<LinkRow>(`SELECT ${LINK_COLUMNS} FROM links WHERE code = $1`, [code]);
     return rows[0] ? toLink(rows[0]) : null;
+  }
+
+  /**
+   * One page of a user's links, newest first. Uses keyset ("cursor") pagination:
+   * "give me links older than id X". Unlike OFFSET, it stays fast on huge tables
+   * and never skips or repeats rows when new links are added meanwhile.
+   */
+  async listByUser(
+    userId: string,
+    options: { limit: number; cursor?: string },
+  ): Promise<{ items: Link[]; nextCursor: string | null }> {
+    const { rows } = await this.db.query<LinkRow>(
+      `SELECT ${LINK_COLUMNS}
+         FROM links
+        WHERE user_id = $1 AND ($2::bigint IS NULL OR id < $2::bigint)
+        ORDER BY id DESC
+        LIMIT $3`,
+      [userId, options.cursor ?? null, options.limit + 1], // fetch one extra to know if there is a next page
+    );
+
+    const hasMore = rows.length > options.limit;
+    const page = hasMore ? rows.slice(0, options.limit) : rows;
+
+    return {
+      items: page.map(toLink),
+      nextCursor: hasMore ? page[page.length - 1].id : null,
+    };
   }
 
   async delete(code: string): Promise<boolean> {
@@ -134,9 +164,6 @@ export class LinkService {
     const link = await this.getByCode(code);
     if (!link) return null;
 
-    const idResult = await this.db.query<{ id: string }>('SELECT id FROM links WHERE code = $1', [code]);
-    const linkId = idResult.rows[0].id;
-
     const byDay = await this.db.query<{ day: string; clicks: number }>(
       `SELECT to_char(date_trunc('day', clicked_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
               count(*)::int AS clicks
@@ -144,7 +171,7 @@ export class LinkService {
         WHERE link_id = $1 AND clicked_at >= now() - interval '30 days'
         GROUP BY 1
         ORDER BY 1`,
-      [linkId],
+      [link.id],
     );
 
     const referrers = await this.db.query<{ referrer: string; clicks: number }>(
@@ -154,7 +181,7 @@ export class LinkService {
         GROUP BY 1
         ORDER BY clicks DESC, referrer ASC
         LIMIT 5`,
-      [linkId],
+      [link.id],
     );
 
     return {

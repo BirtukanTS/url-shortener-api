@@ -14,7 +14,7 @@ export function generateCode(length = 7): string {
 export const CUSTOM_CODE_REGEX = /^[A-Za-z0-9_-]{3,32}$/;
 
 // Paths the app itself uses; they can never be short codes.
-const RESERVED = new Set(['api', 'docs', 'health', 'favicon.ico', 'robots.txt']);
+const RESERVED = new Set(['api', 'docs', 'health', 'ui', 'favicon.ico', 'robots.txt']);
 
 export function isReservedCode(code: string): boolean {
   return RESERVED.has(code.toLowerCase());

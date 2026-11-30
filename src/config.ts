@@ -12,6 +12,11 @@ const schema = z.object({
     .transform((value) => value.replace(/\/+$/, '')),
   IP_HASH_SALT: z.string().min(8).default('change-me-in-production'),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+
+  // Secret used to sign access tokens. Generate one with: openssl rand -hex 32
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900), // 15 minutes
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
 });
 
 const env = { ...process.env };
@@ -28,4 +33,14 @@ if (!parsed.success) {
   throw new Error(`Invalid environment configuration:\n  ${problems}`);
 }
 
-export const config = parsed.data;
+const data = parsed.data;
+
+// A real secret is mandatory in production. In development and tests a fixed fallback keeps setup easy.
+if (!data.JWT_SECRET && data.NODE_ENV === 'production') {
+  throw new Error('JWT_SECRET is required in production (generate one with: openssl rand -hex 32)');
+}
+
+export const config = {
+  ...data,
+  JWT_SECRET: data.JWT_SECRET ?? 'dev-only-secret-do-not-use-in-production-0000',
+};

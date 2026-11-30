@@ -30,6 +30,7 @@ describe('custom code rules', () => {
 
   it('reserves paths used by the app', () => {
     expect(isReservedCode('api')).toBe(true);
+    expect(isReservedCode('ui')).toBe(true);
     expect(isReservedCode('DOCS')).toBe(true);
     expect(isReservedCode('hello')).toBe(false);
   });
