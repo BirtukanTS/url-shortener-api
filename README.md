@@ -1,6 +1,6 @@
 # URL Shortener API
 
-![CI](https://github.com/YOUR_USERNAME/url-shortener-api/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/BirtukanTS/url-shortener-api/actions/workflows/ci.yml/badge.svg)
 
 A REST API with **user accounts** that creates short links, redirects visitors, and records click analytics.
 Built with **Node.js, TypeScript, Express 5, PostgreSQL**, and tested with **Vitest + Supertest**.
